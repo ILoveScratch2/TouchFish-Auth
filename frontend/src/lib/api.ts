@@ -109,6 +109,35 @@ export type OidcClient = {
   is_public: boolean;
   enabled: boolean;
   created_at: number;
+  owner_id: string | null;
+  owner_username: string | null;
+};
+
+export type AdminUserBrief = {
+  id: string;
+  username: string;
+  email: string | null;
+  role: string;
+  status: string;
+};
+
+export type ShowcaseItem = {
+  id: string;
+  name: string;
+  description: string;
+  url: string;
+  favicon_url: string | null;
+  sort_order: number;
+  enabled: boolean;
+};
+
+export type ShowcasePayload = {
+  name?: string;
+  url?: string;
+  description?: string;
+  favicon_url?: string | null;
+  sort_order?: number;
+  enabled?: boolean;
 };
 
 /** /authorize 预校验通过后的请求信息 */
@@ -449,6 +478,15 @@ export const api = {
       `/api/admin/oauth/clients/${encodeURIComponent(clientId)}/secret`,
       { method: "POST" },
     ),
+  adminSetClientOwner: (clientId: string, ownerId: string | null) =>
+    request<{ client: OidcClient }>(
+      `/api/admin/oauth/clients/${encodeURIComponent(clientId)}/owner`,
+      { method: "POST", body: JSON.stringify({ owner_id: ownerId }) },
+    ),
+  adminSearchUsers: (query: string, limit = 20) =>
+    request<{ users: AdminUserBrief[] }>(
+      `/api/admin/users/search?q=${encodeURIComponent(query)}&limit=${limit}`,
+    ),
   adminDeleteOidcClient: (clientId: string) =>
     request<{ ok: boolean }>(
       `/api/admin/oauth/clients/${encodeURIComponent(clientId)}`,
@@ -630,6 +668,29 @@ export const api = {
   adminAudit: (limit = 100, event = "") =>
     request<{ entries: AuditEntry[] }>(
       `/api/admin/audit?limit=${limit}${event ? `&event=${encodeURIComponent(event)}` : ""}`,
+    ),
+
+  // 接入展示
+  showcase: () =>
+    request<{ enabled: boolean; items: ShowcaseItem[] }>("/api/showcase"),
+  adminShowcase: () =>
+    request<{ enabled: boolean; items: ShowcaseItem[] }>("/api/admin/showcase"),
+  adminCreateShowcase: (body: ShowcasePayload) =>
+    request<{ item: ShowcaseItem }>("/api/admin/showcase", {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+  adminUpdateShowcase: (itemId: string, body: ShowcasePayload) =>
+    request<{ item: ShowcaseItem }>(
+      `/api/admin/showcase/${encodeURIComponent(itemId)}`,
+      { method: "PUT", body: JSON.stringify(body) },
+    ),
+  adminDeleteShowcase: (itemId: string) =>
+    request<{ ok: boolean }>(
+      `/api/admin/showcase/${encodeURIComponent(itemId)}`,
+      {
+        method: "DELETE",
+      },
     ),
 };
 

@@ -179,6 +179,33 @@ def list_users(db: Db, limit: int = 200) -> list[dict]:
     return [public_view(row) for row in rows]
 
 
+def _like_escape(needle: str) -> str:
+    return needle.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+
+
+def search(db: Db, query: str = "", limit: int = 20) -> list[dict]:
+    """管理端用户选择"""
+    limit = max(1, min(int(limit), 50))
+    needle = (query or "").strip()
+    if needle:
+        like = f"%{_like_escape(needle)}%"
+        rows = db.query(
+            "SELECT id, username, email, role, status FROM users"
+            " WHERE username LIKE ? ESCAPE '\\'"
+            "    OR email LIKE ? ESCAPE '\\'"
+            "    OR id = ?"
+            " ORDER BY created_at DESC LIMIT ?",
+            (like, like, needle, limit),
+        )
+    else:
+        rows = db.query(
+            "SELECT id, username, email, role, status FROM users"
+            " ORDER BY created_at DESC LIMIT ?",
+            (limit,),
+        )
+    return [dict(row) for row in rows]
+
+
 def count_admins(db: Db) -> int:
     row = db.query_one("SELECT COUNT(*) AS n FROM users WHERE role = 'admin'")
     return int(row["n"]) if row else 0

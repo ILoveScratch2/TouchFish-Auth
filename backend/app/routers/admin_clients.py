@@ -27,6 +27,10 @@ class ClientPatch(BaseModel):
     enabled: bool | None = None
 
 
+class OwnerBody(BaseModel):
+    owner_id: str | None = None
+
+
 @router.get("/api/admin/oauth/clients")
 def list_clients(request: Request):
     _, error = _require_admin(request)
@@ -80,6 +84,23 @@ def rotate_secret(client_id: str, request: Request):
     except oidc.OidcError as exc:
         return api_error(exc.status, exc.code, exc.message)
     return JSONResponse({"client_secret": secret})
+
+
+@router.post("/api/admin/oauth/clients/{client_id}/owner")
+def set_owner(client_id: str, body: OwnerBody, request: Request):
+    runtime = get_runtime()
+    admin, error = _require_admin(request)
+    if error:
+        return error
+    try:
+        client = oidc.update_client(runtime.db, client_id,
+                                    owner_id=body.owner_id)
+    except oidc.OidcError as exc:
+        return api_error(exc.status, exc.code, exc.message)
+    runtime.db.audit("oidc.client_owner", admin["user_id"], client_ip(request),
+                     user_agent(request),
+                     detail=f"{client_id}:{body.owner_id or '-'}")
+    return JSONResponse({"client": client})
 
 
 @router.delete("/api/admin/oauth/clients/{client_id}")

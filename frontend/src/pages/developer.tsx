@@ -3,6 +3,7 @@ import { motion } from "framer-motion";
 import { Check, Copy, Loader2, Plus, RotateCw, Trash2 } from "lucide-react";
 
 import { PageHeader } from "@/components/page-header";
+import { ShowcaseSection } from "@/components/showcase-section";
 import { Alert } from "@/components/ui/alert";
 import { StatusBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -442,6 +443,8 @@ export function DeveloperPage() {
           </pre>
         </CardContent>
       </Card>
+
+      <ShowcaseSection />
 
       <Dialog
         open={open}

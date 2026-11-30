@@ -107,6 +107,20 @@ CREATE TABLE IF NOT EXISTS audit_log (
 );
 CREATE INDEX IF NOT EXISTS idx_audit_at ON audit_log(at);
 
+-- 接入展示
+CREATE TABLE IF NOT EXISTS showcase_sites (
+    id          TEXT PRIMARY KEY,
+    name        TEXT NOT NULL,
+    description TEXT,
+    url         TEXT NOT NULL,
+    favicon_url TEXT,
+    sort_order  INTEGER NOT NULL DEFAULT 0,
+    enabled     INTEGER NOT NULL DEFAULT 1,
+    created_at  REAL NOT NULL,
+    updated_at  REAL NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_showcase_order ON showcase_sites(sort_order, created_at);
+
 -- 可配置的第三方登录平台（tf auth 作为 client）
 CREATE TABLE IF NOT EXISTS oauth_providers (
     id             TEXT PRIMARY KEY,

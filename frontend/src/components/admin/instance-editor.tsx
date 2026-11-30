@@ -53,7 +53,6 @@ interface InstanceEditorProps {
   onDelete: (instanceId: string) => Promise<unknown>;
 }
 
-
 export function InstanceEditor({
   instances,
   onSave,

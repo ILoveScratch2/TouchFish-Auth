@@ -5,7 +5,6 @@ import { AlertCircle, CheckCircle2, Info, X } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 
-
 type ToastTone = "success" | "error" | "info";
 
 interface ToastItem {

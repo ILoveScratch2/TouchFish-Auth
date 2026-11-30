@@ -131,6 +131,14 @@ def overview(request: Request):
     })
 
 
+@router.get("/api/admin/users/search")
+def search_users(request: Request, q: str = "", limit: int = 20):
+    _, error = _require_admin(request)
+    if error:
+        return error
+    return JSONResponse({"users": users_service.search(get_runtime().db, q, limit)})
+
+
 @router.post("/api/admin/users/{user_id}/role")
 def set_role(user_id: str, body: RoleBody, request: Request):
     admin, error = _require_admin(request)

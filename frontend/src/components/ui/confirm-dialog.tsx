@@ -18,7 +18,6 @@ interface ConfirmDialogProps {
   confirmWord?: string;
 }
 
-
 export function ConfirmDialog({
   open,
   onClose,

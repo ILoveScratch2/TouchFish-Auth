@@ -58,6 +58,10 @@ SPEC: dict[str, dict[str, Any]] = {
                                 "label": "允许普通用户自助创建 OAuth 应用"},
     "oauth_apps_max_per_user": {"type": "int", "min": 1, "max": 100, "category": "oauth",
                                 "label": "每个用户的应用上限"},
+
+    # 接入展示
+    "showcase_enabled": {"type": "bool", "category": "showcase",
+                         "label": "在账户页与开发者页展示接入站点"},
 }
 
 DEFAULTS: dict[str, Any] = {
@@ -84,6 +88,7 @@ DEFAULTS: dict[str, Any] = {
     "smtp_tls": True,
     "oauth_apps_self_service": False,
     "oauth_apps_max_per_user": 3,
+    "showcase_enabled": True,
 }
 
 

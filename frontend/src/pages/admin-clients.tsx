@@ -4,10 +4,16 @@ import {
   Check,
   Copy,
   Loader2,
+  MoreHorizontal,
   Pencil,
   Plus,
   RotateCw,
+  Search,
   Trash2,
+  Undo2,
+  UserPlus,
+  Users,
+  X,
 } from "lucide-react";
 
 import { PageHeader } from "@/components/page-header";
@@ -33,6 +39,11 @@ import {
 } from "@/components/ui/data-list";
 import { DataTableShell } from "@/components/ui/data-table-shell";
 import { Dialog } from "@/components/ui/dialog";
+import {
+  DropdownMenu,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+} from "@/components/ui/dropdown-menu";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -40,12 +51,13 @@ import { PageWrapper } from "@/components/ui/motion";
 import { Skeleton } from "@/components/ui/primitives";
 import { Switch } from "@/components/ui/switch";
 import { toast } from "@/components/ui/toast";
-import { ApiError, api, type OidcClient } from "@/lib/api";
+import { ApiError, api, type AdminUserBrief, type OidcClient } from "@/lib/api";
 import { formatTime } from "@/lib/format";
+import { useSession } from "@/lib/session";
 import { useSiteName } from "@/lib/site";
 import { cn } from "@/lib/utils";
 
-const CLIENT_COLUMNS = "minmax(0,1fr) 5.5rem 6.5rem 7.5rem 8rem";
+const CLIENT_COLUMNS = "minmax(0,1fr) 9rem 7rem 7.5rem 9rem";
 
 const ALL_SCOPES = [
   { id: "openid", label: "openid", hint: "身份标识（必选，id_token 的基础）" },
@@ -84,6 +96,7 @@ const EMPTY: FormState = {
 
 export function OidcClientsPage() {
   const siteName = useSiteName();
+  const { user: me } = useSession();
   const [clients, setClients] = useState<OidcClient[]>([]);
   const [loading, setLoading] = useState(true);
   const [pageError, setPageError] = useState("");
@@ -97,6 +110,11 @@ export function OidcClientsPage() {
   const [deleteTarget, setDeleteTarget] = useState<OidcClient | null>(null);
   /** 行内动作的进行中标记，值是 client_id。 */
   const [busyId, setBusyId] = useState("");
+
+  const [ownerTarget, setOwnerTarget] = useState<OidcClient | null>(null);
+  const [ownerQuery, setOwnerQuery] = useState("");
+  const [ownerResults, setOwnerResults] = useState<AdminUserBrief[]>([]);
+  const [ownerLoading, setOwnerLoading] = useState(false);
 
   const [secretInfo, setSecretInfo] = useState<{
     clientId: string;
@@ -234,6 +252,61 @@ export function OidcClientsPage() {
       setBusyId("");
     }
   }
+  useEffect(() => {
+    if (!ownerTarget) return;
+    let alive = true;
+    setOwnerLoading(true);
+    const timer = window.setTimeout(
+      () => {
+        api
+          .adminSearchUsers(ownerQuery.trim(), 20)
+          .then((result) => {
+            if (alive) setOwnerResults(result.users);
+          })
+          .catch(() => {
+            if (alive) setOwnerResults([]);
+          })
+          .finally(() => {
+            if (alive) setOwnerLoading(false);
+          });
+      },
+      ownerQuery.trim() ? 250 : 0,
+    );
+    return () => {
+      alive = false;
+      window.clearTimeout(timer);
+    };
+  }, [ownerTarget, ownerQuery]);
+
+  async function assignOwner(
+    item: OidcClient,
+    ownerId: string | null,
+    label: string,
+  ) {
+    setBusyId(item.client_id);
+    try {
+      await api.adminSetClientOwner(item.client_id, ownerId);
+      await load();
+      toast.success(
+        ownerId
+          ? `已把 ${item.name} 分配给 ${label}`
+          : `已收回 ${item.name} 的所有者`,
+      );
+      setOwnerTarget(null);
+    } catch (err) {
+      toast.error(
+        err instanceof ApiError ? err.message : "分配失败，请稍后重试",
+      );
+    } finally {
+      setBusyId("");
+    }
+  }
+
+  function openOwnerPicker(item: OidcClient) {
+    setOwnerTarget(item);
+    setOwnerQuery("");
+    setOwnerResults([]);
+  }
 
   async function remove() {
     if (!deleteTarget) return;
@@ -309,7 +382,7 @@ export function OidcClientsPage() {
           <DataList columns={CLIENT_COLUMNS}>
             <DataListHeader>
               <DataListHead>应用</DataListHead>
-              <DataListHead>类型</DataListHead>
+              <DataListHead>所有者</DataListHead>
               <DataListHead>状态</DataListHead>
               <DataListHead>创建于</DataListHead>
               <DataListHead align="end">操作</DataListHead>
@@ -319,8 +392,13 @@ export function OidcClientsPage() {
                 <DataListRow key={item.client_id}>
                   <DataListCell primary>
                     <div className="min-w-0">
-                      <div className="truncate text-sm font-medium">
-                        {item.name}
+                      <div className="flex items-center gap-1.5">
+                        <span className="truncate text-sm font-medium">
+                          {item.name}
+                        </span>
+                        <StatusBadge tone={item.is_public ? "info" : "neutral"}>
+                          {item.is_public ? "公开" : "机密"}
+                        </StatusBadge>
                       </div>
                       <button
                         type="button"
@@ -347,11 +425,20 @@ export function OidcClientsPage() {
                     </div>
                   </DataListCell>
 
-                  <DataListCell label="类型">
-                    {item.is_public ? (
-                      <StatusBadge tone="info">公开</StatusBadge>
+                  <DataListCell label="所有者">
+                    {item.owner_id ? (
+                      <div className="flex min-w-0 items-center gap-1.5">
+                        <span className="truncate text-sm">
+                          {item.owner_username ?? "未知用户"}
+                        </span>
+                        {item.owner_id === me?.id ? (
+                          <StatusBadge tone="neutral">我</StatusBadge>
+                        ) : null}
+                      </div>
                     ) : (
-                      <StatusBadge tone="neutral">机密</StatusBadge>
+                      <span className="text-xs text-muted-foreground">
+                        系统应用
+                      </span>
                     )}
                   </DataListCell>
 
@@ -393,28 +480,53 @@ export function OidcClientsPage() {
                     >
                       <Pencil />
                     </Button>
-                    {item.is_public ? null : (
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        title="重置密钥"
-                        aria-label={`重置 ${item.name} 的密钥`}
-                        disabled={busyId === item.client_id}
-                        onClick={() => void rotate(item)}
-                      >
-                        <RotateCw />
-                      </Button>
-                    )}
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      title="删除应用"
-                      aria-label={`删除 ${item.name}`}
-                      className="text-error-foreground hover:text-error-foreground"
-                      onClick={() => setDeleteTarget(item)}
+                    <DropdownMenu
+                      trigger={<MoreHorizontal />}
+                      triggerLabel={`${item.name} 的更多操作`}
                     >
-                      <Trash2 />
-                    </Button>
+                      <DropdownMenuItem
+                        icon={<UserPlus />}
+                        disabled={!me?.id || item.owner_id === me.id}
+                        onSelect={() =>
+                          void assignOwner(item, me?.id ?? null, "你")
+                        }
+                      >
+                        分配给自己
+                      </DropdownMenuItem>
+                      <DropdownMenuItem
+                        icon={<Users />}
+                        onSelect={() => openOwnerPicker(item)}
+                      >
+                        分配给其他用户…
+                      </DropdownMenuItem>
+                      {item.owner_id ? (
+                        <DropdownMenuItem
+                          icon={<Undo2 />}
+                          onSelect={() =>
+                            void assignOwner(item, null, "系统应用")
+                          }
+                        >
+                          收回为系统应用
+                        </DropdownMenuItem>
+                      ) : null}
+                      {item.is_public ? null : (
+                        <DropdownMenuItem
+                          icon={<RotateCw />}
+                          disabled={busyId === item.client_id}
+                          onSelect={() => void rotate(item)}
+                        >
+                          重置密钥
+                        </DropdownMenuItem>
+                      )}
+                      <DropdownMenuSeparator />
+                      <DropdownMenuItem
+                        icon={<Trash2 />}
+                        destructive
+                        onSelect={() => setDeleteTarget(item)}
+                      >
+                        删除应用
+                      </DropdownMenuItem>
+                    </DropdownMenu>
                   </DataListActions>
                 </DataListRow>
               ))}
@@ -574,6 +686,118 @@ export function OidcClientsPage() {
             </div>
           </div>
         </div>
+      </Dialog>
+
+      <Dialog
+        open={ownerTarget !== null}
+        onClose={() => setOwnerTarget(null)}
+        title="分配应用所有者"
+        description={
+          ownerTarget
+            ? `${ownerTarget.name} 被分配给某人后，该用户可在开发者页管理它`
+            : undefined
+        }
+        className="max-w-lg"
+        footer={
+          <Button variant="outline" onClick={() => setOwnerTarget(null)}>
+            关闭
+          </Button>
+        }
+      >
+        {ownerTarget ? (
+          <div className="space-y-3">
+            <div className="relative">
+              <Search
+                aria-hidden
+                className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+              />
+              <Input
+                value={ownerQuery}
+                onChange={(event) => setOwnerQuery(event.target.value)}
+                placeholder="搜索用户名、邮箱或用户 ID"
+                className="pl-9 pr-9"
+                aria-label="搜索用户"
+                autoFocus
+              />
+              {ownerQuery ? (
+                <button
+                  type="button"
+                  onClick={() => setOwnerQuery("")}
+                  aria-label="清除搜索"
+                  className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-1 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                >
+                  <X className="size-3.5" />
+                </button>
+              ) : null}
+            </div>
+
+            {ownerLoading ? (
+              <div className="flex items-center justify-center gap-2 py-6 text-sm text-muted-foreground">
+                <Loader2 className="size-4 animate-spin" />
+                正在搜索…
+              </div>
+            ) : ownerResults.length === 0 ? (
+              <p className="py-6 text-center text-sm text-muted-foreground">
+                没有匹配的用户
+              </p>
+            ) : (
+              <ul className="max-h-72 divide-y divide-border overflow-y-auto rounded-md border border-border">
+                {ownerResults.map((user) => {
+                  const current = user.id === ownerTarget.owner_id;
+                  return (
+                    <li key={user.id}>
+                      <button
+                        type="button"
+                        disabled={current || busyId === ownerTarget.client_id}
+                        onClick={() =>
+                          void assignOwner(ownerTarget, user.id, user.username)
+                        }
+                        className={cn(
+                          "flex w-full items-center justify-between gap-3 px-3 py-2 text-left transition-colors",
+                          current
+                            ? "cursor-default bg-muted/60"
+                            : "hover:bg-accent",
+                        )}
+                      >
+                        <span className="min-w-0">
+                          <span className="flex items-center gap-1.5">
+                            <span className="truncate text-sm font-medium">
+                              {user.username}
+                            </span>
+                            {user.role === "admin" ? (
+                              <StatusBadge tone="info">管理员</StatusBadge>
+                            ) : null}
+                            {user.status === "suspended" ? (
+                              <StatusBadge tone="danger">已停用</StatusBadge>
+                            ) : null}
+                          </span>
+                          <span className="block truncate text-xs text-muted-foreground">
+                            {user.email ?? "未绑定邮箱"}
+                          </span>
+                        </span>
+                        <span className="shrink-0 text-xs text-muted-foreground">
+                          {current ? "当前所有者" : "选择"}
+                        </span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+
+            {ownerTarget.owner_id ? (
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={busyId === ownerTarget.client_id}
+                onClick={() => void assignOwner(ownerTarget, null, "系统应用")}
+              >
+                <Undo2 className="size-3.5" />
+                收回为系统应用（不属于任何用户）
+              </Button>
+            ) : null}
+          </div>
+        ) : null}
       </Dialog>
 
       <ConfirmDialog

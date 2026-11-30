@@ -15,7 +15,7 @@ from starlette.middleware.cors import CORSMiddleware
 from .db import Db
 from .deps import api_error, csrf_ok
 from .routers import (admin, admin_clients, admin_oauth, auth, connections,
-                      developer, oidc, oauth, tokens, wellknown)
+                      developer, oidc, oauth, showcase, tokens, wellknown)
 from .runtime import get as get_runtime
 from .runtime import init as init_runtime
 from .security.signer import KeyStore
@@ -185,6 +185,7 @@ app.include_router(admin.router)
 app.include_router(admin_oauth.router)
 app.include_router(admin_clients.router)
 app.include_router(developer.router)
+app.include_router(showcase.router)
 
 
 @app.get("/{full_path:path}")

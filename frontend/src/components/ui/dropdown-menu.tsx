@@ -1,5 +1,7 @@
 import {
+  createContext,
   useCallback,
+  useContext,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -35,6 +37,8 @@ interface MenuRect {
 const MENU_GAP = 4;
 const MENU_MIN_WIDTH = 168;
 const VIEWPORT_MARGIN = 8;
+
+const MenuContext = createContext<{ close: () => void } | null>(null);
 
 export function DropdownMenu({
   trigger,
@@ -144,20 +148,22 @@ export function DropdownMenu({
       </button>
       {open && rect
         ? createPortal(
-            <div
-              ref={menuRef}
-              role="menu"
-              aria-label={triggerLabel}
-              style={{
-                position: "fixed",
-                top: rect.top,
-                left: rect.left,
-                minWidth: rect.minWidth,
-              }}
-              className="z-50 overflow-hidden rounded-lg border border-border bg-popover p-1 text-popover-foreground shadow-xl"
-            >
-              {children}
-            </div>,
+            <MenuContext.Provider value={{ close: () => close(false) }}>
+              <div
+                ref={menuRef}
+                role="menu"
+                aria-label={triggerLabel}
+                style={{
+                  position: "fixed",
+                  top: rect.top,
+                  left: rect.left,
+                  minWidth: rect.minWidth,
+                }}
+                className="z-50 overflow-hidden rounded-lg border border-border bg-popover p-1 text-popover-foreground shadow-xl"
+              >
+                {children}
+              </div>
+            </MenuContext.Provider>,
             document.body,
           )
         : null}
@@ -172,12 +178,17 @@ export function DropdownMenuItem({
   icon,
   disabled = false,
 }: DropdownMenuItemProps) {
+  const menu = useContext(MenuContext);
+
   return (
     <button
       type="button"
       role="menuitem"
       disabled={disabled}
-      onClick={onSelect}
+      onClick={() => {
+        menu?.close();
+        onSelect();
+      }}
       className={cn(
         "flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-left text-sm transition-colors",
         "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",

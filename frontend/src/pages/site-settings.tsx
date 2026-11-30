@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { motion } from "framer-motion";
 import { Loader2 } from "lucide-react";
 
+import { ShowcaseManager } from "@/components/admin/showcase-manager";
 import { PageHeader } from "@/components/page-header";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -30,6 +31,7 @@ const CATEGORY_LABEL: Record<string, string> = {
   captcha: "人机验证",
   email: "邮件与邮箱验证",
   oauth: "OAuth 应用",
+  showcase: "接入展示",
 };
 
 const CATEGORY_DESC: Record<string, string> = {
@@ -38,6 +40,7 @@ const CATEGORY_DESC: Record<string, string> = {
   captcha: "启用后注册/登录需要先通过 Turnstile 或 hCaptcha",
   email: "开启后新注册账户必须先验证邮箱才能登录",
   oauth: "OAuth Provider 策略",
+  showcase: "在账户页与开发者页展示使用本站登录的站点",
 };
 
 const ENUM_LABEL: Record<string, string> = {
@@ -154,6 +157,7 @@ export function SiteSettingsPage() {
                     />
                   ))}
                   {category === "captcha" ? <CaptchaProbe /> : null}
+                  {category === "showcase" ? <ShowcaseManager /> : null}
                 </CardContent>
               </Card>
             </motion.div>

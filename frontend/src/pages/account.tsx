@@ -4,6 +4,7 @@ import { Link2, Loader2, Unlink } from "lucide-react";
 import { useSearchParams } from "react-router-dom";
 
 import { PageHeader } from "@/components/page-header";
+import { ShowcaseSection } from "@/components/showcase-section";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
@@ -308,6 +309,8 @@ export function AccountPage() {
           </Card>
         </motion.div>
       </motion.div>
+
+      <ShowcaseSection />
 
       <Dialog
         open={unlinkTarget !== null}

@@ -81,8 +81,12 @@ def normalize_scopes(requested: str | None, allowed: str | None) -> str:
     return " ".join(dict.fromkeys(requested_list))  # 去重并保持顺序
 
 
+_UNSET: Any = object()
+
+
 def public_view(row: Any) -> dict[str, Any]:
     """管理端列表用"""
+    keys = row.keys()
     return {
         "client_id": row["client_id"],
         "name": row["client_name"],
@@ -91,6 +95,11 @@ def public_view(row: Any) -> dict[str, Any]:
         "is_public": row["secret_hash"] is None,
         "enabled": bool(row["enabled"]),
         "created_at": row["created_at"],
+        # owner_id 为 None 表示系统
+        "owner_id": row["owner_id"],
+        "owner_username": (
+            row["owner_username"] if "owner_username" in keys else None
+        ),
     }
 
 
@@ -100,12 +109,16 @@ def find_client(db: Db, client_id: str) -> Any | None:
 
 
 def list_clients(db: Db, owner_id: str | None = None) -> list[dict[str, Any]]:
-    """owner_id 为 None 时返回全部（管理员"""
+    """owner_id 为 None 时返回全部（管理员）"""
+    select = (
+        "SELECT c.*, u.username AS owner_username FROM oauth_clients c"
+        " LEFT JOIN users u ON u.id = c.owner_id"
+    )
     if owner_id is None:
-        rows = db.query("SELECT * FROM oauth_clients ORDER BY created_at DESC")
+        rows = db.query(f"{select} ORDER BY c.created_at DESC")
     else:
         rows = db.query(
-            "SELECT * FROM oauth_clients WHERE owner_id = ? ORDER BY created_at DESC",
+            f"{select} WHERE c.owner_id = ? ORDER BY c.created_at DESC",
             (owner_id,))
     return [public_view(row) for row in rows]
 
@@ -160,7 +173,8 @@ def create_client(db: Db, name: str, redirect_uris: list[str],
 def update_client(db: Db, client_id: str, name: str | None = None,
                   redirect_uris: list[str] | None = None,
                   scopes: list[str] | None = None,
-                  enabled: bool | None = None) -> dict[str, Any]:
+                  enabled: bool | None = None,
+                  owner_id: Any = _UNSET) -> dict[str, Any]:
     row = find_client(db, client_id)
     if row is None:
         raise OidcError("client_not_found", "客户端不存在", 404)
@@ -182,6 +196,15 @@ def update_client(db: Db, client_id: str, name: str | None = None,
         updates["scopes"] = " ".join(dict.fromkeys(scopes))
     if enabled is not None:
         updates["enabled"] = 1 if enabled else 0
+    if owner_id is not _UNSET:
+        if owner_id is None:
+            updates["owner_id"] = None 
+        else:
+            exists = db.query_one("SELECT 1 AS ok FROM users WHERE id = ?",
+                                  (owner_id,))
+            if exists is None:
+                raise OidcError("user_not_found", "目标用户不存在", 404)
+            updates["owner_id"] = owner_id
 
     if updates:
         updates["updated_at"] = time.time()
