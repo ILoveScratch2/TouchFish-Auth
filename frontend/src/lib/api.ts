@@ -111,6 +111,7 @@ export type OidcClient = {
   created_at: number;
   owner_id: string | null;
   owner_username: string | null;
+  is_official: boolean;
 };
 
 export type AdminUserBrief = {
@@ -148,6 +149,7 @@ export type OidcRequestMeta = {
   scope: string;
   scopes: string[];
   state: string | null;
+  is_official: boolean;
 };
 
 /** 管理列表行 */
@@ -455,6 +457,7 @@ export const api = {
     redirect_uris: string[];
     scopes: string[];
     public: boolean;
+    is_official?: boolean;
   }) =>
     request<{ client: OidcClient; client_secret: string | null }>(
       "/api/admin/oauth/clients",
@@ -467,6 +470,7 @@ export const api = {
       redirect_uris?: string[];
       scopes?: string[];
       enabled?: boolean;
+      is_official?: boolean;
     },
   ) =>
     request<{ client: OidcClient }>(
@@ -517,6 +521,7 @@ export const api = {
       redirect_uris?: string[];
       scopes?: string[];
       enabled?: boolean;
+      is_official?: boolean;
     },
   ) =>
     request<{ app: OidcClient }>(

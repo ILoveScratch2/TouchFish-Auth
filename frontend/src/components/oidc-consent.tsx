@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Loader2, ShieldCheck } from "lucide-react";
+import { Loader2, ShieldCheck, ShieldQuestion } from "lucide-react";
 
 import { AuthLayout } from "@/pages/auth-layout";
 import { Alert } from "@/components/ui/alert";
@@ -9,13 +9,13 @@ import { ApiError, api, type OidcRequestMeta } from "@/lib/api";
 import { readQuery } from "@/lib/bridge";
 import { useSession } from "@/lib/session";
 import { useSiteName } from "@/lib/site";
+import { cn } from "@/lib/utils";
 
 const SCOPE_TEXT: Record<string, string> = {
   openid: "确认身份 ID",
   profile: "读取用户名与昵称",
   email: "读取邮箱地址与验证状态",
-  "touchfish:bind":
-    "读取绑定的 TouchFish 服务器账号信息（只读，不能用于登录）",
+  "touchfish:bind": "读取绑定的 TouchFish 服务器账号信息（只读，不能用于登录）",
 };
 
 export function OidcConsent() {
@@ -124,6 +124,33 @@ export function OidcConsent() {
 
       {meta ? (
         <div className="space-y-4">
+          <div
+            className={cn(
+              "flex items-start gap-2.5 rounded-lg border px-3 py-2.5 text-sm",
+              meta.is_official
+                ? "border-success-border bg-success-soft text-success-foreground"
+                : "border-border bg-muted/60 text-muted-foreground",
+            )}
+          >
+            {meta.is_official ? (
+              <ShieldCheck className="mt-0.5 size-4 shrink-0" aria-hidden />
+            ) : (
+              <ShieldQuestion className="mt-0.5 size-4 shrink-0" aria-hidden />
+            )}
+            <div className="min-w-0">
+              <div className="font-medium">
+                {meta.is_official
+                  ? "TouchFish 官方应用"
+                  : "不由 TouchFish 官方管理"}
+              </div>
+              <div className="mt-0.5 text-xs opacity-90">
+                {meta.is_official
+                  ? "该应用由 TouchFish 运营并管理"
+                  : "该应用由第三方自行维护，请确认来源可信后再授权"}
+              </div>
+            </div>
+          </div>
+
           <div className="rounded-lg border bg-muted/40 px-4 py-3">
             <div className="flex items-center gap-2 text-sm font-medium">
               <ShieldCheck className="size-4" />

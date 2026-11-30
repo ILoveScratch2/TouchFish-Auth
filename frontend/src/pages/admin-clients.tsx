@@ -9,6 +9,7 @@ import {
   Plus,
   RotateCw,
   Search,
+  ShieldCheck,
   Trash2,
   Undo2,
   UserPlus,
@@ -85,12 +86,14 @@ type FormState = {
   redirects: string;
   scopes: string[];
   isPublic: boolean;
+  isOfficial: boolean;
 };
 
 const EMPTY: FormState = {
   name: "",
   redirects: "",
   scopes: ["openid", "profile", "email"],
+  isOfficial: false,
   isPublic: true,
 };
 
@@ -163,6 +166,7 @@ export function OidcClientsPage() {
       redirects: item.redirect_uris.join("\n"),
       scopes: item.scopes,
       isPublic: item.is_public,
+      isOfficial: item.is_official,
     });
     setFormError("");
     setOpen(true);
@@ -195,6 +199,7 @@ export function OidcClientsPage() {
           name: form.name.trim(),
           redirect_uris: redirectUris,
           scopes: form.scopes,
+          is_official: form.isOfficial,
         });
       } else {
         const result = await api.adminCreateOidcClient({
@@ -202,6 +207,7 @@ export function OidcClientsPage() {
           redirect_uris: redirectUris,
           scopes: form.scopes,
           public: form.isPublic,
+          is_official: form.isOfficial,
         });
         if (result.client_secret) {
           setSecretInfo({
@@ -399,6 +405,12 @@ export function OidcClientsPage() {
                         <StatusBadge tone={item.is_public ? "info" : "neutral"}>
                           {item.is_public ? "公开" : "机密"}
                         </StatusBadge>
+                        {item.is_official ? (
+                          <StatusBadge tone="success">
+                            <ShieldCheck className="size-3" aria-hidden />
+                            官方
+                          </StatusBadge>
+                        ) : null}
                       </div>
                       <button
                         type="button"
@@ -645,6 +657,25 @@ export function OidcClientsPage() {
               </span>
             </label>
           )}
+
+          {/* 官方标记 */}
+          <label className="flex items-start gap-2 text-sm">
+            <input
+              type="checkbox"
+              className="mt-1"
+              checked={form.isOfficial}
+              onChange={(event) =>
+                setForm({ ...form, isOfficial: event.target.checked })
+              }
+            />
+            <span>
+              标记为 TouchFish 官方应用
+              <span className="ml-2 text-xs text-muted-foreground">
+                授权页显示「TouchFish 官方应用」；不勾选则显示「不由 TouchFish
+                官方管理」
+              </span>
+            </span>
+          </label>
         </div>
       </Dialog>
 

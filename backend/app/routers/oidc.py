@@ -134,6 +134,7 @@ def oidc_request(
         "scope": request_info["scope"],
         "scopes": oidc.scope_list(request_info["scope"]),
         "state": request_info["state"],
+        "is_official": bool(request_info["client"]["is_official"]),
     })
 
 

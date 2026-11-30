@@ -100,12 +100,21 @@ def public_view(row: Any) -> dict[str, Any]:
         "owner_username": (
             row["owner_username"] if "owner_username" in keys else None
         ),
+        "is_official": bool(row["is_official"]) if "is_official" in keys else False,
     }
 
 
 def find_client(db: Db, client_id: str) -> Any | None:
     return db.query_one(
         "SELECT * FROM oauth_clients WHERE client_id = ?", (client_id,))
+
+
+def find_client_with_owner(db: Db, client_id: str) -> Any | None:
+    return db.query_one(
+        "SELECT c.*, u.username AS owner_username FROM oauth_clients c"
+        " LEFT JOIN users u ON u.id = c.owner_id WHERE c.client_id = ?",
+        (client_id,),
+    )
 
 
 def list_clients(db: Db, owner_id: str | None = None) -> list[dict[str, Any]]:
@@ -137,7 +146,8 @@ def _validate_redirect_uris(uris: list[str]) -> None:
 
 def create_client(db: Db, name: str, redirect_uris: list[str],
                   scopes: list[str], public: bool,
-                  owner_id: str | None = None) -> tuple[dict[str, Any], str | None]:
+                  owner_id: str | None = None,
+                  is_official: bool = False) -> tuple[dict[str, Any], str | None]:
     """返回 (client_view, 明文 secret)。公开客户端 secret 为 None
 
     `owner_id` 为 None 表示管理员创建
@@ -159,14 +169,14 @@ def create_client(db: Db, name: str, redirect_uris: list[str],
     now = time.time()
     db.execute(
         "INSERT INTO oauth_clients (id, client_id, client_name, secret_hash,"
-        " redirect_uris, scopes, owner_id, enabled, created_at, updated_at)"
-        " VALUES (?,?,?,?,?,?,?,?,?,?)",
+        " redirect_uris, scopes, owner_id, is_official, enabled, created_at, updated_at)"
+        " VALUES (?,?,?,?,?,?,?,?,?,?,?)",
         (secrets.token_hex(12), client_id, name,
          None if public else _secret_hash(secret or ""),
          "\n".join(redirect_uris), " ".join(dict.fromkeys(wanted)),
-         owner_id, 1, now, now),
+         owner_id, 1 if is_official else 0, 1, now, now),
     )
-    row = find_client(db, client_id)
+    row = find_client_with_owner(db, client_id)
     return public_view(row), secret
 
 
@@ -174,7 +184,8 @@ def update_client(db: Db, client_id: str, name: str | None = None,
                   redirect_uris: list[str] | None = None,
                   scopes: list[str] | None = None,
                   enabled: bool | None = None,
-                  owner_id: Any = _UNSET) -> dict[str, Any]:
+                  owner_id: Any = _UNSET,
+                  is_official: bool | None = None) -> dict[str, Any]:
     row = find_client(db, client_id)
     if row is None:
         raise OidcError("client_not_found", "客户端不存在", 404)
@@ -198,20 +209,22 @@ def update_client(db: Db, client_id: str, name: str | None = None,
         updates["enabled"] = 1 if enabled else 0
     if owner_id is not _UNSET:
         if owner_id is None:
-            updates["owner_id"] = None 
+            updates["owner_id"] = None  # 收回成系统应用
         else:
             exists = db.query_one("SELECT 1 AS ok FROM users WHERE id = ?",
                                   (owner_id,))
             if exists is None:
                 raise OidcError("user_not_found", "目标用户不存在", 404)
             updates["owner_id"] = owner_id
+    if is_official is not None:
+        updates["is_official"] = 1 if is_official else 0
 
     if updates:
         updates["updated_at"] = time.time()
         assignments = ", ".join(f"{key} = ?" for key in updates)
         db.execute(f"UPDATE oauth_clients SET {assignments} WHERE client_id = ?",
                    (*updates.values(), client_id))
-    return public_view(find_client(db, client_id))
+    return public_view(find_client_with_owner(db, client_id))
 
 
 def rotate_secret(db: Db, client_id: str) -> str:

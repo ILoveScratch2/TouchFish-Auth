@@ -1,6 +1,14 @@
 import { useCallback, useEffect, useState } from "react";
 import { motion } from "framer-motion";
-import { Check, Copy, Loader2, Plus, RotateCw, Trash2 } from "lucide-react";
+import {
+  Check,
+  Copy,
+  Loader2,
+  Plus,
+  RotateCw,
+  ShieldCheck,
+  Trash2,
+} from "lucide-react";
 
 import { PageHeader } from "@/components/page-header";
 import { ShowcaseSection } from "@/components/showcase-section";
@@ -360,6 +368,12 @@ export function DeveloperPage() {
                       ) : (
                         <StatusBadge tone="warning">已停用</StatusBadge>
                       )}
+                      {app.is_official ? (
+                        <StatusBadge tone="success">
+                          <ShieldCheck className="size-3" aria-hidden />
+                          官方应用
+                        </StatusBadge>
+                      ) : null}
                     </div>
                     <button
                       type="button"

@@ -18,6 +18,8 @@ class ClientBody(BaseModel):
     scopes: list[str] = Field(default_factory=list, max_length=10)
     # True = 公开客户端
     public: bool = False
+    # 标记为 TouchFish 官方应用
+    is_official: bool = False
 
 
 class ClientPatch(BaseModel):
@@ -25,6 +27,7 @@ class ClientPatch(BaseModel):
     redirect_uris: list[str] | None = Field(default=None, max_length=20)
     scopes: list[str] | None = Field(default=None, max_length=10)
     enabled: bool | None = None
+    is_official: bool | None = None
 
 
 class OwnerBody(BaseModel):
@@ -47,7 +50,8 @@ def create_client(body: ClientBody, request: Request):
         return error
     try:
         client, secret = oidc.create_client(
-            runtime.db, body.name, body.redirect_uris, body.scopes, body.public)
+            runtime.db, body.name, body.redirect_uris, body.scopes, body.public,
+            is_official=body.is_official)
     except oidc.OidcError as exc:
         return api_error(exc.status, exc.code, exc.message)
 
@@ -60,16 +64,22 @@ def create_client(body: ClientBody, request: Request):
 @router.put("/api/admin/oauth/clients/{client_id}")
 def update_client(client_id: str, body: ClientPatch, request: Request):
     runtime = get_runtime()
-    _, error = _require_admin(request)
+    user, error = _require_admin(request)
     if error:
         return error
+    before = oidc.find_client(runtime.db, client_id)
     try:
         client = oidc.update_client(
             runtime.db, client_id, name=body.name,
             redirect_uris=body.redirect_uris, scopes=body.scopes,
-            enabled=body.enabled)
+            enabled=body.enabled, is_official=body.is_official)
     except oidc.OidcError as exc:
         return api_error(exc.status, exc.code, exc.message)
+    if (body.is_official is not None and before is not None
+            and bool(before["is_official"]) != bool(client["is_official"])):
+        runtime.db.audit("oidc.client_official", user["user_id"],
+                         client_ip(request), user_agent(request),
+                         detail=f"{client_id}:{int(client['is_official'])}")
     return JSONResponse({"client": client})
 
 

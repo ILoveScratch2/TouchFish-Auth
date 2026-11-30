@@ -195,6 +195,7 @@ CREATE TABLE IF NOT EXISTS oauth_clients (
     redirect_uris TEXT NOT NULL,             -- 换行分隔，不支持通配
     scopes        TEXT NOT NULL DEFAULT 'openid profile email',
     owner_id      TEXT,                       -- 自助创建者的 user_id
+    is_official   INTEGER NOT NULL DEFAULT 0,-- 官方
     enabled       INTEGER NOT NULL DEFAULT 1,
     created_at    REAL NOT NULL,
     updated_at    REAL NOT NULL
@@ -282,6 +283,12 @@ class Db:
         }
         if client_columns and "owner_id" not in client_columns:
             self._conn.execute("ALTER TABLE oauth_clients ADD COLUMN owner_id TEXT")
+
+        if client_columns and "is_official" not in client_columns:
+            self._conn.execute(
+                "ALTER TABLE oauth_clients ADD COLUMN"
+                " is_official INTEGER NOT NULL DEFAULT 0"
+            )
 
         ticket_columns = {
             row[1] for row in self._conn.execute("PRAGMA table_info(tickets)")
