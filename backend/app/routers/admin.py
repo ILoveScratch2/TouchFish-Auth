@@ -24,6 +24,8 @@ from ..services.binding import list_connections
 
 router = APIRouter()
 
+ADMIN_USER_LIST_LIMIT = 2000
+
 
 def _require_admin(request: Request):
     user = current_user(request)
@@ -73,25 +75,52 @@ def overview(request: Request):
         return error
     runtime = get_runtime()
     db = runtime.db
+    now = time.time()
 
-    users = users_service.list_users(db)
+    users = users_service.list_users(db, limit=ADMIN_USER_LIST_LIMIT)
+    users_total = int(db.query_one("SELECT COUNT(*) AS n FROM users")["n"] or 0)
     sessions = db.query_one(
         "SELECT COUNT(*) AS n FROM sessions WHERE revoked_at IS NULL AND expires_at > ?",
-        (time.time(),),
+        (now,),
     )
     connections = db.query_one("SELECT COUNT(*) AS n FROM connections")
     bound_users = db.query_one("SELECT COUNT(DISTINCT user_id) AS n FROM connections")
 
+    session_stats = {
+        row["user_id"]: row
+        for row in db.query(
+            """SELECT user_id,
+                      SUM(CASE WHEN revoked_at IS NULL AND expires_at > ?
+                               THEN 1 ELSE 0 END) AS active_sessions,
+                      MAX(COALESCE(last_seen_at, created_at)) AS last_active_at
+                 FROM sessions
+                GROUP BY user_id""",
+            (now,),
+        )
+    }
+    connection_stats = {
+        row["user_id"]: int(row["n"])
+        for row in db.query(
+            "SELECT user_id, COUNT(*) AS n FROM connections GROUP BY user_id"
+        )
+    }
+    for user in users:
+        stats = session_stats.get(user["id"])
+        user["active_sessions"] = int(stats["active_sessions"] or 0) if stats else 0
+        user["last_active_at"] = stats["last_active_at"] if stats else None
+        user["connections"] = connection_stats.get(user["id"], 0)
+
     return JSONResponse({
         "me": {"id": admin["user_id"], "username": admin["username"], "role": admin["role"]},
         "stats": {
-            "users": len(users),
+            "users": users_total,
             "admins": users_service.count_admins(db),
             "active_sessions": int(sessions["n"]) if sessions else 0,
             "connections": int(connections["n"]) if connections else 0,
             "bound_users": int(bound_users["n"]) if bound_users else 0,
         },
         "users": users,
+        "users_truncated": users_total > len(users),
         "instances": [instances_repo.detail(db, inst)
                       for inst in instances_repo.list_instances(db)],
         "keys": {

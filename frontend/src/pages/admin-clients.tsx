@@ -1,6 +1,14 @@
 import { useCallback, useEffect, useState } from "react";
-import { motion } from "framer-motion";
-import { Check, Copy, Loader2, Plus, RotateCw, Trash2 } from "lucide-react";
+import {
+  AppWindow,
+  Check,
+  Copy,
+  Loader2,
+  Pencil,
+  Plus,
+  RotateCw,
+  Trash2,
+} from "lucide-react";
 
 import { PageHeader } from "@/components/page-header";
 import { Alert } from "@/components/ui/alert";
@@ -13,18 +21,31 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import {
+  DataList,
+  DataListActions,
+  DataListBody,
+  DataListCell,
+  DataListHead,
+  DataListHeader,
+  DataListRow,
+} from "@/components/ui/data-list";
+import { DataTableShell } from "@/components/ui/data-table-shell";
 import { Dialog } from "@/components/ui/dialog";
+import { EmptyState } from "@/components/ui/empty-state";
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import {
-  PageWrapper,
-  listContainerVariants,
-  listItemVariants,
-} from "@/components/ui/motion";
+import { PageWrapper } from "@/components/ui/motion";
 import { Skeleton } from "@/components/ui/primitives";
+import { Switch } from "@/components/ui/switch";
+import { toast } from "@/components/ui/toast";
 import { ApiError, api, type OidcClient } from "@/lib/api";
 import { formatTime } from "@/lib/format";
 import { useSiteName } from "@/lib/site";
+import { cn } from "@/lib/utils";
+
+const CLIENT_COLUMNS = "minmax(0,1fr) 5.5rem 6.5rem 7.5rem 8rem";
 
 const ALL_SCOPES = [
   { id: "openid", label: "openid", hint: "身份标识（必选，id_token 的基础）" },
@@ -74,7 +95,8 @@ export function OidcClientsPage() {
   const [saving, setSaving] = useState(false);
 
   const [deleteTarget, setDeleteTarget] = useState<OidcClient | null>(null);
-  const [deleting, setDeleting] = useState(false);
+  /** 行内动作的进行中标记，值是 client_id。 */
+  const [busyId, setBusyId] = useState("");
 
   const [secretInfo, setSecretInfo] = useState<{
     clientId: string;
@@ -182,38 +204,42 @@ export function OidcClientsPage() {
   }
 
   async function toggleEnabled(item: OidcClient) {
+    setBusyId(item.client_id);
     try {
       await api.adminUpdateOidcClient(item.client_id, {
         enabled: !item.enabled,
       });
       await load();
+      toast.success(
+        item.enabled ? `已停用应用 ${item.name}` : `已启用应用 ${item.name}`,
+      );
     } catch (err) {
-      setPageError(err instanceof ApiError ? err.message : "操作失败");
+      toast.error(err instanceof ApiError ? err.message : "操作失败");
+    } finally {
+      setBusyId("");
     }
   }
 
   async function rotate(item: OidcClient) {
+    setBusyId(item.client_id);
     try {
       const result = await api.adminRotateOidcSecret(item.client_id);
       setSecretInfo({ clientId: item.client_id, secret: result.client_secret });
+      await load();
     } catch (err) {
-      setPageError(err instanceof ApiError ? err.message : "轮换密钥失败");
+      toast.error(
+        err instanceof ApiError ? err.message : "重置密钥失败，请稍后重试",
+      );
+    } finally {
+      setBusyId("");
     }
   }
 
   async function remove() {
-    if (!deleteTarget || deleting) return;
-    setDeleting(true);
-    try {
-      await api.adminDeleteOidcClient(deleteTarget.client_id);
-      setDeleteTarget(null);
-      await load();
-    } catch (err) {
-      setPageError(err instanceof ApiError ? err.message : "删除失败");
-      setDeleteTarget(null);
-    } finally {
-      setDeleting(false);
-    }
+    if (!deleteTarget) return;
+    await api.adminDeleteOidcClient(deleteTarget.client_id);
+    toast.success(`已删除应用 ${deleteTarget.name}`);
+    await load();
   }
 
   return (
@@ -269,98 +295,132 @@ export function OidcClientsPage() {
           <Skeleton className="h-20 w-full" />
           <Skeleton className="h-20 w-full" />
         </div>
-      ) : clients.length === 0 ? (
-        <Card>
-          <CardContent className="py-10 text-center text-sm text-muted-foreground">
-            还没有注册任何应用。
-          </CardContent>
-        </Card>
       ) : (
-        <motion.div
-          variants={listContainerVariants}
-          initial="initial"
-          animate="animate"
-          className="space-y-3"
+        <DataTableShell
+          isEmpty={clients.length === 0}
+          emptyState={
+            <EmptyState
+              icon={<AppWindow className="size-10" aria-hidden />}
+              title="还没有注册任何应用"
+              description="注册后把 client_id 与回调地址交给应用方，按上方端点接入即可。"
+            />
+          }
         >
-          {clients.map((item) => (
-            <motion.div key={item.client_id} variants={listItemVariants}>
-              <Card>
-                <CardContent className="flex flex-col gap-3 py-4 sm:flex-row sm:items-start sm:justify-between">
-                  <div className="min-w-0 space-y-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-medium">{item.name}</span>
-                      {item.is_public ? (
-                        <StatusBadge tone="info">公开客户端</StatusBadge>
-                      ) : (
-                        <StatusBadge tone="neutral">机密客户端</StatusBadge>
-                      )}
-                      {item.enabled ? (
-                        <StatusBadge tone="success">已启用</StatusBadge>
-                      ) : (
-                        <StatusBadge tone="warning">已停用</StatusBadge>
-                      )}
+          <DataList columns={CLIENT_COLUMNS}>
+            <DataListHeader>
+              <DataListHead>应用</DataListHead>
+              <DataListHead>类型</DataListHead>
+              <DataListHead>状态</DataListHead>
+              <DataListHead>创建于</DataListHead>
+              <DataListHead align="end">操作</DataListHead>
+            </DataListHeader>
+            <DataListBody>
+              {clients.map((item) => (
+                <DataListRow key={item.client_id}>
+                  <DataListCell primary>
+                    <div className="min-w-0">
+                      <div className="truncate text-sm font-medium">
+                        {item.name}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => copy(item.client_id, item.client_id)}
+                        title="点击复制 client_id"
+                        className="mt-0.5 inline-flex max-w-full items-center gap-1 font-mono text-xs text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+                      >
+                        {copied === item.client_id ? (
+                          <Check className="size-3 shrink-0" />
+                        ) : (
+                          <Copy className="size-3 shrink-0" />
+                        )}
+                        <span className="truncate">{item.client_id}</span>
+                      </button>
+                      <div
+                        className="truncate text-xs text-muted-foreground"
+                        title={item.redirect_uris.join("\n")}
+                      >
+                        回调：{item.redirect_uris.join("、")}
+                      </div>
+                      <div className="truncate text-xs text-muted-foreground">
+                        scope：{item.scopes.join(" ")}
+                      </div>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => copy(item.client_id, item.client_id)}
-                      className="inline-flex items-center gap-1 font-mono text-xs text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
-                    >
-                      {copied === item.client_id ? (
-                        <Check className="size-3" />
-                      ) : (
-                        <Copy className="size-3" />
-                      )}
-                      {item.client_id}
-                    </button>
-                    <div className="text-xs text-muted-foreground">
-                      回调：{item.redirect_uris.join("、")}
-                    </div>
-                    <div className="text-xs text-muted-foreground">
-                      scope：{item.scopes.join(" ")} · 创建于{" "}
-                      {formatTime(item.created_at)}
-                    </div>
-                  </div>
+                  </DataListCell>
 
-                  <div className="flex shrink-0 flex-wrap gap-1">
+                  <DataListCell label="类型">
+                    {item.is_public ? (
+                      <StatusBadge tone="info">公开</StatusBadge>
+                    ) : (
+                      <StatusBadge tone="neutral">机密</StatusBadge>
+                    )}
+                  </DataListCell>
+
+                  <DataListCell label="状态">
+                    <div className="flex items-center gap-2">
+                      <Switch
+                        checked={item.enabled}
+                        disabled={busyId === item.client_id}
+                        pending={busyId === item.client_id}
+                        aria-label={`${item.name} 的启用状态`}
+                        onCheckedChange={() => void toggleEnabled(item)}
+                      />
+                      <span
+                        className={cn(
+                          "text-xs",
+                          item.enabled
+                            ? "text-muted-foreground"
+                            : "text-warning-foreground",
+                        )}
+                      >
+                        {item.enabled ? "已启用" : "已停用"}
+                      </span>
+                    </div>
+                  </DataListCell>
+
+                  <DataListCell label="创建于">
+                    <span className="text-xs tabular-nums text-muted-foreground">
+                      {formatTime(item.created_at)}
+                    </span>
+                  </DataListCell>
+
+                  <DataListActions>
                     <Button
                       variant="ghost"
-                      size="sm"
+                      size="icon"
+                      title="编辑应用"
+                      aria-label={`编辑 ${item.name}`}
                       onClick={() => openEdit(item)}
                     >
-                      编辑
+                      <Pencil />
                     </Button>
                     {item.is_public ? null : (
                       <Button
                         variant="ghost"
-                        size="sm"
-                        onClick={() => rotate(item)}
+                        size="icon"
+                        title="重置密钥"
+                        aria-label={`重置 ${item.name} 的密钥`}
+                        disabled={busyId === item.client_id}
+                        onClick={() => void rotate(item)}
                       >
                         <RotateCw />
-                        重置密钥
                       </Button>
                     )}
                     <Button
                       variant="ghost"
-                      size="sm"
-                      onClick={() => toggleEnabled(item)}
-                    >
-                      {item.enabled ? "停用" : "启用"}
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      className="text-destructive hover:text-destructive"
+                      size="icon"
+                      title="删除应用"
+                      aria-label={`删除 ${item.name}`}
+                      className="text-error-foreground hover:text-error-foreground"
                       onClick={() => setDeleteTarget(item)}
                     >
                       <Trash2 />
-                      删除
                     </Button>
-                  </div>
-                </CardContent>
-              </Card>
-            </motion.div>
-          ))}
-        </motion.div>
+                  </DataListActions>
+                </DataListRow>
+              ))}
+            </DataListBody>
+          </DataList>
+        </DataTableShell>
       )}
 
       <Dialog
@@ -516,21 +576,36 @@ export function OidcClientsPage() {
         </div>
       </Dialog>
 
-      <Dialog
+      <ConfirmDialog
         open={deleteTarget !== null}
         onClose={() => setDeleteTarget(null)}
-        title={`删除 ${deleteTarget?.name ?? ""}`}
+        title={`删除应用 ${deleteTarget?.name ?? ""}`}
         description="该应用已签发的访问令牌与刷新令牌会立刻失效，且无法撤销。"
-        footer={
-          <>
-            <Button variant="ghost" onClick={() => setDeleteTarget(null)}>
-              取消
-            </Button>
-            <Button variant="primary" onClick={remove} disabled={deleting}>
-              {deleting ? "删除中…" : "确认删除"}
-            </Button>
-          </>
+        detail={
+          deleteTarget ? (
+            <div className="space-y-1">
+              <div>
+                回调：
+                <span className="break-all font-mono text-foreground">
+                  {deleteTarget.redirect_uris.join("、")}
+                </span>
+              </div>
+            </div>
+          ) : null
         }
+        confirmLabel="永久删除"
+        confirmWord={deleteTarget?.name}
+        onConfirm={async () => {
+          try {
+            await remove();
+            setDeleteTarget(null);
+          } catch (err) {
+            toast.error(
+              err instanceof ApiError ? err.message : "删除失败，请稍后重试",
+            );
+            throw err;
+          }
+        }}
       />
     </PageWrapper>
   );

@@ -121,6 +121,13 @@ export type OidcRequestMeta = {
   state: string | null;
 };
 
+/** 管理列表行 */
+export type AdminUserRow = User & {
+  active_sessions: number;
+  last_active_at: number | null;
+  connections: number;
+};
+
 export type AdminUserDetail = {
   user: {
     id: string;
@@ -499,7 +506,9 @@ export const api = {
         connections: number;
         bound_users: number;
       };
-      users: User[];
+      users: AdminUserRow[];
+      /** 用户总数超过一次拉取上限 */
+      users_truncated: boolean;
       instances: Instance[];
       keys: { active_kid: string; all_kids: string[] };
       registration_mode: string;

@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
 import { MotionConfig } from "framer-motion";
 
+import { Toaster } from "@/components/ui/toast";
 import { SessionProvider } from "@/lib/session";
 import { useSiteName } from "@/lib/site";
 import { AboutPage } from "@/pages/about";
@@ -58,6 +59,7 @@ export default function App() {
           <Route path="/" element={<Navigate to="/account" replace />} />
           <Route path="*" element={<Navigate to="/account" replace />} />
         </Routes>
+        <Toaster />
       </SessionProvider>
     </MotionConfig>
   );
