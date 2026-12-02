@@ -46,7 +46,7 @@ class KeyEntry:
 
 
 class KeyStore:
-    """目录式密钥环：index.json + <kid>.pem（0600）。"""
+    """目录式密钥环：index.json + <kid>.pem（0600）"""
 
     def __init__(self, directory: Path) -> None:
         self._dir = directory
@@ -176,7 +176,6 @@ class KeyStore:
         return {"keys": keys}
 
     def fingerprint(self, kid: str | None = None) -> str:
-        """给开发者页展示的短指纹（kid 本身已是 thumbprint"""
         target = kid or self.active_kid()
         return " ".join(target[i:i + 4] for i in range(0, len(target), 4)).upper()
 

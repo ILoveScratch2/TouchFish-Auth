@@ -48,7 +48,7 @@ def aes_decrypt(ciphertext: bytes, key: bytes, iv: bytes) -> bytes:
 
 
 def build_envelope(public_key: RSAPublicKey, payload: dict[str, Any]) -> tuple[dict[str, str], bytes]:
-    """返回 (请求体, aes_key)。aes_key 留给调用方解响应。"""
+    """返回 (请求体, aes_key)"""
     aes_key = os.urandom(32)
     iv = os.urandom(16)
     body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
@@ -72,7 +72,7 @@ def build_envelope(public_key: RSAPublicKey, payload: dict[str, Any]) -> tuple[d
 
 
 def open_envelope(aes_key: bytes, response: Any) -> dict[str, Any]:
-    """解密 TFV5 响应。response 是已解析的 JSON（dict）或原始 bytes/str。"""
+    """解密 TFV5 响应"""
     if isinstance(response, (bytes, bytearray)):
         try:
             response = json.loads(response.decode("utf-8"))
@@ -103,7 +103,7 @@ def open_envelope(aes_key: bytes, response: Any) -> dict[str, Any]:
     return parsed if isinstance(parsed, dict) else {"raw": parsed}
 
 
-# 平台自用加密缓存的 TFV5 refresh token 
+# 平台自用加密缓存
 
 def seal(master_key: bytes, plaintext: str) -> bytes:
     nonce = os.urandom(12)

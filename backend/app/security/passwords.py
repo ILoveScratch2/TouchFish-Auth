@@ -2,7 +2,6 @@
 平台账户的密码哈希
 
 与 TFV5 的 Argon2id 参数无关
-TFV5 的密码不落库
 """
 from __future__ import annotations
 

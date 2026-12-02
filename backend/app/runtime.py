@@ -1,4 +1,3 @@
-"""进程级运行时容器。"""
 from __future__ import annotations
 
 from dataclasses import dataclass

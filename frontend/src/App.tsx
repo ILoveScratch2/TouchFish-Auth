@@ -1,6 +1,7 @@
-import { useEffect } from "react";
-import { Navigate, Route, Routes } from "react-router-dom";
+import { Suspense, lazy, useEffect } from "react";
+import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { MotionConfig } from "framer-motion";
+import { Loader2 } from "lucide-react";
 
 import { Toaster } from "@/components/ui/toast";
 import { SessionProvider } from "@/lib/session";
@@ -23,11 +24,25 @@ import { ResetPasswordPage } from "@/pages/reset-password";
 import { SessionsPage } from "@/pages/sessions";
 import { SiteSettingsPage } from "@/pages/site-settings";
 
+const LegalPage = lazy(() =>
+  import("@/pages/legal").then((module) => ({ default: module.LegalPage })),
+);
+
+function RouteFallback() {
+  return (
+    <div className="flex h-dvh items-center justify-center">
+      <Loader2 className="size-5 animate-spin text-muted-foreground" />
+    </div>
+  );
+}
+
 export default function App() {
   const siteName = useSiteName();
+  const location = useLocation();
+  const ownTitle = location.pathname.startsWith("/legal/");
   useEffect(() => {
-    document.title = siteName;
-  }, [siteName]);
+    if (!ownTitle) document.title = siteName;
+  }, [siteName, ownTitle]);
 
   return (
     <MotionConfig reducedMotion="user">
@@ -39,6 +54,22 @@ export default function App() {
           <Route path="/reset-password" element={<ResetPasswordPage />} />
           <Route path="/authorize" element={<AuthorizePage />} />
           <Route path="/about" element={<AboutPage />} />
+          <Route
+            path="/legal/terms"
+            element={
+              <Suspense fallback={<RouteFallback />}>
+                <LegalPage kind="terms" />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/legal/privacy"
+            element={
+              <Suspense fallback={<RouteFallback />}>
+                <LegalPage kind="privacy" />
+              </Suspense>
+            }
+          />
           <Route element={<ProtectedLayout />}>
             <Route path="/account" element={<AccountPage />} />
             <Route path="/account/connections" element={<ConnectionsPage />} />

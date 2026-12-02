@@ -20,7 +20,7 @@ from .security.sessions import (
 CSRF_EXEMPT = {
     "/api/auth/login",
     "/api/auth/register",
-    "/api/auth/ticket",   # 原生客户端调用，无浏览器 cookie
+    "/api/auth/ticket",   # 原生客户端调用
     "/api/auth/verify-email",
     "/api/auth/resend-verification",
     "/api/auth/forgot-password",
@@ -28,13 +28,11 @@ CSRF_EXEMPT = {
     "/api/connections/tfv5-login",
     "/api/dev/throttle/reset",  # 仅 AUTH_DEV_MAIL=1
     "/api/health",
-    "/token",  # OAuth2 令牌端点：服务端到服务端
+    "/token",  # OAuth2 令牌
 }
 
 
 def origin_allowed(request: Request) -> bool:
-    """同源判定，用于保护 no CSRF endpoint 
-    """
     origin = request.headers.get("origin")
     if not origin:
         return True  # 非浏览器发起
@@ -73,7 +71,7 @@ def api_error(status: int, code: str, message: str) -> JSONResponse:
 
 
 def throttle_error(wait_seconds: int) -> JSONResponse:
-    """429 + Retry-After：让客户端知道多久后可以重试，而不是盲猜。"""
+    """429 + Retry-After"""
     return JSONResponse(
         status_code=429,
         content={"error": {
@@ -120,7 +118,7 @@ def client_ip(request: Request) -> str:
 
     反代场景请用 uvicorn 的 `--proxy-headers --forwarded-allow-ips=<代理地址>`
     只有在无法使用该机制时才开
-    `AUTH_TRUST_PROXY=1` 兜底。
+    `AUTH_TRUST_PROXY=1`
     """
     try:
         trusted = get_runtime().settings.trust_proxy

@@ -9,7 +9,7 @@ from ..db import Db
 from ..settings import Settings
 from . import oauth
 
-# type: bool / int / str / text / enum / secret
+# type: bool / int / str / text / md / enum / secret
 SPEC: dict[str, dict[str, Any]] = {
     "site_name": {"type": "str", "max": 64, "category": "general",
                   "label": "站点名称"},
@@ -62,6 +62,16 @@ SPEC: dict[str, dict[str, Any]] = {
     # 接入展示
     "showcase_enabled": {"type": "bool", "category": "showcase",
                          "label": "在账户页与开发者页展示接入站点"},
+
+    # 协议与隐私
+    "terms_content": {"type": "md", "max": 20000, "category": "legal",
+                      "label": "用户协议正文",
+                      "placeholder": "# 用户协议\n\n欢迎使用本站服务……",
+                      "hint": "留空则登录/注册页不显示协议提示；正文用 Markdown 编写，站内渲染"},
+    "privacy_content": {"type": "md", "max": 20000, "category": "legal",
+                        "label": "隐私政策正文",
+                        "placeholder": "# 隐私政策\n\n我们如何收集与使用你的信息……",
+                        "hint": "留空则登录/注册页不显示协议提示；正文用 Markdown 编写，站内渲染"},
 }
 
 DEFAULTS: dict[str, Any] = {
@@ -89,6 +99,8 @@ DEFAULTS: dict[str, Any] = {
     "oauth_apps_self_service": False,
     "oauth_apps_max_per_user": 3,
     "showcase_enabled": True,
+    "terms_content": "",
+    "privacy_content": "",
 }
 
 
@@ -109,7 +121,7 @@ def _stored(db: Db) -> dict[str, Any]:
 
 
 def all_values(db: Db, settings: Settings) -> dict[str, Any]:
-    """合并默认值 + 库中值，并按 spec 做类型转换。"""
+    """合并默认值"""
     stored = _stored(db)
     result: dict[str, Any] = {}
     for key, spec in SPEC.items():
@@ -133,12 +145,12 @@ def get_value(db: Db, settings: Settings, key: str) -> Any:
 
 
 def public_config(db: Db, settings: Settings) -> dict[str, Any]:
-    """给未登录页面用的公开配置：不能泄露 secret。"""
     values = all_values(db, settings)
     return {
         "site_name": values["site_name"],
         "announcement": values["announcement"],
-        # 客户端据此决定登录页要不要显示"用 TouchFish 账号直接开通"的提示
+        "terms_content": values["terms_content"],
+        "privacy_content": values["privacy_content"],
         "tfv5_login_auto_signup": bool(values["tfv5_login_auto_signup"]),
         "captcha": {
             "enabled": bool(values["captcha_enabled"]),
@@ -148,10 +160,10 @@ def public_config(db: Db, settings: Settings) -> dict[str, Any]:
         },
         "email_verification": bool(values["email_verification"]),
         "oauth_providers": oauth.public(db, settings),
-        # 第三方应用策略：普通用户也要能看到"能不能自己建、能建几个"
+        # 第三方应用策略
         "oauth_apps": {
-            # 自助创建已实现（/api/developer/apps）。保留该字段是为了让旧前端
-            # 能分辨"策略关闭"与"功能不存在"这两种情况。
+            # 自助创建已实现
+            # 其实没必要有
             "implemented": True,
             "self_service": bool(values["oauth_apps_self_service"]),
             "max_per_user": int(values["oauth_apps_max_per_user"]),
@@ -160,7 +172,6 @@ def public_config(db: Db, settings: Settings) -> dict[str, Any]:
 
 
 def admin_view(db: Db, settings: Settings) -> dict[str, Any]:
-    """管理端视图：secret 只给"是否已配置"。"""
     values = all_values(db, settings)
     view: dict[str, Any] = {}
     for key, spec in SPEC.items():
@@ -184,7 +195,7 @@ class SettingsError(ValueError):
 
 
 def _validate(spec_name: str, merged: dict[str, Any]) -> None:
-    """跨字段校验：别让管理员存下半配置。"""
+    """跨字段校验"""
     if merged["captcha_enabled"] or merged["captcha_on_login"]:
         if not merged["captcha_site_key"]:
             raise SettingsError("captcha_site_key", "启用验证码时必须填写 Site Key")
@@ -200,7 +211,7 @@ def _validate(spec_name: str, merged: dict[str, Any]) -> None:
 
 
 def update(db: Db, settings: Settings, changes: dict[str, Any], actor: str) -> dict[str, Any]:
-    """局部更新。只接受 SPEC 里的键；empty string 对 secret 表示"保持不变"。"""
+    """局部更新"""
     current = all_values(db, settings)
     merged = dict(current)
 
@@ -215,7 +226,11 @@ def update(db: Db, settings: Settings, changes: dict[str, Any], actor: str) -> d
         except (TypeError, ValueError) as exc:
             raise SettingsError(key, f"{spec.get('label', key)} 的值不合法") from exc
 
-        if spec["type"] in ("str", "text", "secret") and "max" in spec:
+        if spec["type"] in ("str", "md"):
+            # 复制粘贴常带首尾空白；Markdown 正文保留内部换行，只去两端
+            value = str(value).strip()
+
+        if spec["type"] in ("str", "text", "md", "secret") and "max" in spec:
             if len(str(value)) > int(spec["max"]):
                 raise SettingsError(key, f"{spec.get('label', key)} 过长（上限 {spec['max']} 字符）")
         if spec["type"] == "int":

@@ -209,6 +209,8 @@ export type RegisterResult = {
 export type SiteConfig = {
   site_name: string;
   announcement: string;
+  terms_content: string;
+  privacy_content: string;
   captcha: {
     enabled: boolean;
     on_login: boolean;
@@ -273,12 +275,14 @@ export type OAuthProviderInput = {
 
 export type SettingSpec = {
   key: string;
-  type: "bool" | "int" | "str" | "text" | "enum" | "secret";
+  type: "bool" | "int" | "str" | "text" | "md" | "enum" | "secret";
   label?: string;
   category?: string;
   options?: string[];
   min?: number;
   max?: number;
+  placeholder?: string;
+  hint?: string;
 };
 
 export type AdminSettings = Record<string, string | number | boolean> & {

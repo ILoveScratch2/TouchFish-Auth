@@ -32,6 +32,7 @@ const CATEGORY_LABEL: Record<string, string> = {
   email: "邮件与邮箱验证",
   oauth: "OAuth 应用",
   showcase: "接入展示",
+  legal: "协议与隐私",
 };
 
 const CATEGORY_DESC: Record<string, string> = {
@@ -41,6 +42,7 @@ const CATEGORY_DESC: Record<string, string> = {
   email: "开启后新注册账户必须先验证邮箱才能登录",
   oauth: "OAuth Provider 策略",
   showcase: "在账户页与开发者页展示使用本站登录的站点",
+  legal: "用户协议与隐私政策（Markdown）",
 };
 
 const ENUM_LABEL: Record<string, string> = {
@@ -243,6 +245,31 @@ function SettingField({
     );
   }
 
+  if (spec.type === "md") {
+    const text = String(value ?? "");
+    return (
+      <Field>
+        <FieldLabel htmlFor={id}>
+          {label}
+          {changed ? <Flag /> : null}
+        </FieldLabel>
+        <textarea
+          id={id}
+          value={text}
+          onChange={(event) => onChange(event.target.value)}
+          rows={14}
+          placeholder={spec.placeholder}
+          spellCheck={false}
+          className="w-full rounded-md border border-border bg-background px-3 py-2 font-mono text-[13px] leading-6 focus-visible:border-foreground/30 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+        />
+        <FieldDescription>
+          {spec.hint ? `${spec.hint}。` : null}
+          {spec.max ? ` ${text.length}/${spec.max} 字` : null}
+        </FieldDescription>
+      </Field>
+    );
+  }
+
   if (spec.type === "secret") {
     return (
       <Field>
@@ -277,6 +304,7 @@ function SettingField({
         value={String(value ?? "")}
         min={spec.min}
         max={spec.max}
+        placeholder={spec.placeholder}
         onChange={(event) =>
           onChange(
             spec.type === "int"
@@ -289,6 +317,8 @@ function SettingField({
         <FieldDescription>
           允许范围 {spec.min}–{spec.max}
         </FieldDescription>
+      ) : spec.hint ? (
+        <FieldDescription>{spec.hint}</FieldDescription>
       ) : null}
     </Field>
   );
@@ -300,11 +330,7 @@ function Flag() {
   );
 }
 
-/**
- * 用当前已保存的配置向服务商发一次探测。
- * 没有真实 token 时，正确配置会返回 invalid-input-response —— 借此区分
- * "Secret 配错"与"前端没把 token 传上来"。
- */
+
 function CaptchaProbe() {
   const [pending, setPending] = useState(false);
   const [result, setResult] = useState<{

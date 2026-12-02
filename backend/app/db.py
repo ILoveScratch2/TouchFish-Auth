@@ -350,7 +350,6 @@ class Db:
     def audit(self, event: str, user_id: str | None = None,
               ip: str | None = None, user_agent: str | None = None,
               detail: str | None = None) -> None:
-        """审计。调用方不要把密码写进 detail!"""
         import secrets as _secrets
         self.execute(
             "INSERT INTO audit_log (id, at, user_id, event, ip, user_agent, detail)"

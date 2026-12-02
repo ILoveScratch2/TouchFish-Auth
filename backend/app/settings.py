@@ -17,7 +17,6 @@ _STATE_DIR = Path(sys.executable).resolve().parent if _FROZEN else _BACKEND_DIR
 
 
 def _load_dotenv(path: Path) -> None:
-    """极简 .env 解析：KEY=VALUE，# 注释，不覆盖已存在的环境变量。"""
     if not path.is_file():
         return
     for raw in path.read_text(encoding="utf-8").splitlines():
@@ -94,20 +93,20 @@ def load_settings(env_file: Path | None = None) -> Settings:
     base_url = _str("AUTH_BASE_URL").rstrip("/")
     if not base_url:
         raise ConfigError(
-            "AUTH_BASE_URL 未设置。这是必填项：它决定 issuer 与 JWKS 地址，"
-            "且必须与 TFV5 的 jwt_external_issuers[].iss 完全一致。"
+            "AUTH_BASE_URL 未设置！"
+            "必须与 TFV5 的 jwt_external_issuers[].iss 完全一致。"
             "\n示例：cp .env.example .env 后填写 AUTH_BASE_URL=http://127.0.0.1:8000"
         )
 
     issuer = (_str("AUTH_ISSUER") or base_url).rstrip("/")
     if issuer != base_url:
-        # 允许分离（平台在反代后面），但必须显式配置，避免静默不一致
+        # 允许分离
         pass
 
     master_raw = _str("AUTH_MASTER_KEY")
     if not master_raw:
         raise ConfigError(
-            "AUTH_MASTER_KEY 未设置。用于加密缓存的 TFV5 refresh token。"
+            "AUTH_MASTER_KEY 未设置。用于加密缓存的 TFV5 refresh token！"
             "\n生成：python -c \"import os,base64;print(base64.b64encode(os.urandom(32)).decode())\""
         )
     try:

@@ -16,6 +16,14 @@ export function ShowcaseIcon({
   const [failed, setFailed] = useState(false);
   const letter = name.trim().slice(0, 1).toUpperCase();
   const showImage = Boolean(favicon) && !failed;
+  const showLetter = !showImage || !loaded;
+
+  const [lastFavicon, setLastFavicon] = useState(favicon);
+  if (favicon !== lastFavicon) {
+    setLastFavicon(favicon);
+    setLoaded(false);
+    setFailed(false);
+  }
 
   return (
     <span
@@ -25,15 +33,18 @@ export function ShowcaseIcon({
         className,
       )}
     >
-      {letter ? (
-        <span className="text-xs font-semibold uppercase text-muted-foreground">
-          {letter}
-        </span>
-      ) : (
-        <Globe className="size-4 text-muted-foreground" />
-      )}
+      {showLetter ? (
+        letter ? (
+          <span className="text-xs font-semibold uppercase text-muted-foreground">
+            {letter}
+          </span>
+        ) : (
+          <Globe className="size-4 text-muted-foreground" />
+        )
+      ) : null}
       {showImage ? (
         <img
+          key={favicon ?? ""}
           src={favicon ?? undefined}
           alt=""
           loading="lazy"
@@ -41,7 +52,7 @@ export function ShowcaseIcon({
           onLoad={() => setLoaded(true)}
           onError={() => setFailed(true)}
           className={cn(
-            "absolute inset-0 size-full object-cover transition-opacity",
+            "absolute inset-0 size-full object-contain transition-opacity",
             loaded ? "opacity-100" : "opacity-0",
           )}
         />

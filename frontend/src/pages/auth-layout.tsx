@@ -15,6 +15,7 @@ import {
   easings,
 } from "@/components/ui/motion";
 import { ShellThemeToggle } from "@/components/app-shell";
+import { LegalNotice } from "@/components/legal-notice";
 import { useSiteName } from "@/lib/site";
 import { cn } from "@/lib/utils";
 
@@ -112,13 +113,16 @@ export function AuthLayout({
               {footer}
             </motion.div>
           ) : null}
-          <div className="mt-4 pb-2 text-center text-xs text-muted-foreground">
-            <Link
-              to="/about"
-              className="underline-offset-4 hover:text-foreground hover:underline"
-            >
-              关于本站
-            </Link>
+          <div className="mt-4 space-y-2 pb-2 text-center text-xs text-muted-foreground">
+            <LegalNotice />
+            <div>
+              <Link
+                to="/about"
+                className="underline-offset-4 hover:text-foreground hover:underline"
+              >
+                关于本站
+              </Link>
+            </div>
           </div>
         </motion.div>
       </div>

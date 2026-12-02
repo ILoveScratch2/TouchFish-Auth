@@ -13,7 +13,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { PageWrapper } from "@/components/ui/motion";
-import { useSiteName } from "@/lib/site";
+import { useSiteConfig, useSiteName } from "@/lib/site";
 
 type Discovery = {
   issuer: string;
@@ -89,7 +89,14 @@ const FLOW = [
 
 export function AboutPage() {
   const siteName = useSiteName();
+  const { config } = useSiteConfig();
   const [discovery, setDiscovery] = useState<Discovery | null>(null);
+
+  const legal: { to: string; label: string }[] = [];
+  if (config?.terms_content?.trim())
+    legal.push({ to: "/legal/terms", label: "《用户协议》" });
+  if (config?.privacy_content?.trim())
+    legal.push({ to: "/legal/privacy", label: "《隐私政策》" });
 
   useEffect(() => {
     let cancelled = false;
@@ -304,8 +311,21 @@ export function AboutPage() {
           </CardContent>
         </Card>
 
-        <footer className="pt-2 text-center text-xs text-muted-foreground">
-          {siteName} Developed by ILoveScratch2(YWD2023)
+        <footer className="space-y-2 pt-2 text-center text-xs text-muted-foreground">
+          {legal.length > 0 ? (
+            <div className="flex flex-wrap items-center justify-center gap-3">
+              {legal.map((doc) => (
+                <Link
+                  key={doc.to}
+                  to={doc.to}
+                  className="underline-offset-4 hover:text-foreground hover:underline"
+                >
+                  {doc.label}
+                </Link>
+              ))}
+            </div>
+          ) : null}
+          <div>{siteName} Developed by ILoveScratch2(YWD2023)</div>
         </footer>
       </PageWrapper>
     </div>
